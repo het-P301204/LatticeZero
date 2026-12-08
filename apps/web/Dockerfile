@@ -14,7 +14,9 @@ ARG LZ_API_ORIGIN=http://api:8000
 ENV LZ_API_ORIGIN=${LZ_API_ORIGIN} NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY apps/web/ ./
-RUN npm run build
+# public/ holds no files yet and git does not keep empty folders, so make sure it exists for the
+# COPY in the run stage.
+RUN mkdir -p public && npm run build
 
 FROM node:24-alpine AS run
 WORKDIR /app
