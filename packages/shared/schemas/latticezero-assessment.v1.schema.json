@@ -1,0 +1,355 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:latticezero:schema:assessment:v1",
+  "title": "LatticeZero TLS quantum-readiness assessment export (v1)",
+  "description": "Point-in-time assessment of one externally reachable TLS endpoint produced by the LatticeZero scanner. Designed for import by governance tooling (e.g. a future QuantumGovern module). Observations describe what was negotiated with the endpoint that answered (often a CDN edge), not internal infrastructure. The readiness score is a custom engineering indicator, not a compliance score, and never implies quantum security.",
+  "type": "object",
+  "required": [
+    "schema_version", "assessment_id", "generated_at", "generator", "is_demo", "target", "assessment",
+    "observed_algorithms", "tls_configuration", "evidence", "findings", "readiness", "recommendations",
+    "limitations", "standards_references"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "latticezero.assessment/v1"},
+    "assessment_id": {"type": "string", "format": "uuid", "description": "Scan id in the producing LatticeZero instance."},
+    "generated_at": {"$ref": "#/$defs/datetime"},
+    "generator": {
+      "type": "object",
+      "required": ["name", "version", "scanner_version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"const": "LatticeZero"},
+        "version": {"type": "string"},
+        "scanner_version": {"type": "string"}
+      }
+    },
+    "is_demo": {"type": "boolean", "description": "True for synthetic demonstration data; such records must not be treated as measurements."},
+    "target": {
+      "type": "object",
+      "description": "The assessed asset.",
+      "required": ["asset_type", "input", "host", "port", "ip", "resolved_ips"],
+      "additionalProperties": false,
+      "properties": {
+        "asset_type": {"const": "tls_endpoint"},
+        "input": {"type": "string", "description": "Normalised target (https://host[:port]); paths and queries are never stored."},
+        "host": {"type": "string", "description": "IDNA A-label hostname or IP literal."},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "ip": {"type": ["string", "null"], "description": "The single validated (pinned) address that was contacted."},
+        "resolved_ips": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "required": ["status", "error", "created_at", "started_at", "completed_at", "duration_ms", "pqc_status"],
+      "additionalProperties": false,
+      "properties": {
+        "status": {"enum": ["queued", "running", "completed", "failed", "cancelled"]},
+        "error": {"type": ["string", "null"]},
+        "created_at": {"$ref": "#/$defs/datetime_or_null"},
+        "started_at": {"$ref": "#/$defs/datetime_or_null"},
+        "completed_at": {"$ref": "#/$defs/datetime_or_null"},
+        "duration_ms": {"type": ["number", "null"]},
+        "pqc_status": {
+          "enum": ["hybrid_confirmed", "classical_only", "hybrid_not_negotiated", "connection_failed", "inconclusive", "unsupported_test", null],
+          "description": "hybrid_confirmed: a hybrid ML-KEM group was negotiated. classical_only: classical negotiated and hybrid-only offers explicitly rejected (or no TLS 1.3). hybrid_not_negotiated: hybrid offered, classical negotiated, absence not proven. connection_failed: no TCP connection. inconclusive: reachable but the hybrid test did not complete. unsupported_test: the scanner's engine could not offer hybrid groups."
+        }
+      }
+    },
+    "observed_algorithms": {
+      "type": "object",
+      "required": ["key_exchange", "cipher_suites", "certificate", "peer_signature_algorithm"],
+      "additionalProperties": false,
+      "properties": {
+        "key_exchange": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["probe", "group", "kind", "tls_version"],
+            "additionalProperties": false,
+            "properties": {
+              "probe": {"type": "string"},
+              "group": {"type": ["string", "null"], "description": "As reported by OpenSSL SSL_get0_group_name (classical groups lower-case, e.g. x25519)."},
+              "kind": {"$ref": "#/$defs/group_kind"},
+              "tls_version": {"type": ["string", "null"]}
+            }
+          }
+        },
+        "cipher_suites": {"type": "array", "items": {"type": "string"}},
+        "certificate": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "required": ["public_key_algorithm", "public_key_bits", "curve", "signature_algorithm", "is_pqc"],
+              "additionalProperties": false,
+              "properties": {
+                "public_key_algorithm": {"type": "string"},
+                "public_key_bits": {"type": ["integer", "null"]},
+                "curve": {"type": ["string", "null"]},
+                "signature_algorithm": {"type": "string"},
+                "is_pqc": {"type": "boolean"}
+              }
+            }
+          ]
+        },
+        "peer_signature_algorithm": {"type": ["string", "null"], "description": "IANA TLS SignatureScheme name of the handshake signature, e.g. ecdsa_secp256r1_sha256, mldsa65."}
+      }
+    },
+    "tls_configuration": {
+      "type": "object",
+      "required": ["versions", "negotiated_group", "classical_group", "hybrid_groups", "cipher_suite", "certificate", "chain", "verification", "http"],
+      "additionalProperties": false,
+      "properties": {
+        "versions": {
+          "type": "object",
+          "propertyNames": {"enum": ["TLSv1.3", "TLSv1.2", "TLSv1.1", "TLSv1.0"]},
+          "additionalProperties": {"enum": ["supported", "not_supported", "error", "not_tested"]}
+        },
+        "negotiated_group": {"type": ["string", "null"]},
+        "classical_group": {"type": ["string", "null"]},
+        "hybrid_groups": {"type": "object", "additionalProperties": {"enum": ["negotiated", "not_negotiated", "error"]}},
+        "cipher_suite": {"type": ["string", "null"]},
+        "certificate": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/certificate"}]},
+        "chain": {"type": "array", "items": {"$ref": "#/$defs/chain_entry"}},
+        "verification": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/verification"}]},
+        "http": {
+          "type": "object",
+          "required": ["status", "hsts", "error"],
+          "additionalProperties": false,
+          "properties": {
+            "status": {"type": ["integer", "null"]},
+            "hsts": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/hsts"}]},
+            "error": {"type": ["string", "null"]}
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["probes"],
+      "additionalProperties": false,
+      "properties": {
+        "probes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "purpose", "observation"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {"type": "string"},
+              "label": {"type": "string"},
+              "purpose": {"type": "string"},
+              "observation": {"$ref": "#/$defs/tls_observation"}
+            }
+          }
+        }
+      }
+    },
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "readiness": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "required": ["model_version", "score", "max_score", "coverage", "band", "categories", "disclaimer"],
+          "additionalProperties": false,
+          "properties": {
+            "model_version": {"type": "string"},
+            "score": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Sum of awarded points. Unknown checks award nothing and are reported via coverage, not as failures."},
+            "max_score": {"const": 100},
+            "coverage": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Percentage of model points that could be evaluated."},
+            "band": {
+              "type": "object",
+              "required": ["id", "label", "range"],
+              "additionalProperties": false,
+              "properties": {
+                "id": {"enum": ["early_stage", "developing", "transitioning", "advanced_transition", "high_observed_readiness"]},
+                "label": {"type": "string"},
+                "range": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}
+              }
+            },
+            "categories": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "name", "max_points", "awarded", "missing", "unknown", "confidence"],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {"type": "string"},
+                  "name": {"type": "string"},
+                  "max_points": {"type": "integer"},
+                  "awarded": {"type": "integer"},
+                  "missing": {"type": "integer"},
+                  "unknown": {"type": "integer"},
+                  "confidence": {"$ref": "#/$defs/confidence"}
+                }
+              }
+            },
+            "disclaimer": {"type": "string"}
+          }
+        }
+      ]
+    },
+    "recommendations": {"type": "array", "items": {"$ref": "#/$defs/recommendation"}},
+    "limitations": {"type": "array", "items": {"type": "string"}},
+    "standards_references": {"type": "array", "items": {"$ref": "#/$defs/reference"}}
+  },
+  "$defs": {
+    "datetime": {"type": "string", "format": "date-time"},
+    "datetime_or_null": {"type": ["string", "null"], "format": "date-time"},
+    "severity": {"enum": ["critical", "high", "medium", "low", "info"]},
+    "confidence": {"enum": ["high", "medium", "low"]},
+    "group_kind": {"enum": ["hybrid_pqc", "pqc", "classical", "unknown"]},
+    "reference": {
+      "type": "object",
+      "required": ["label", "url"],
+      "additionalProperties": false,
+      "properties": {"label": {"type": "string"}, "url": {"type": "string", "format": "uri"}}
+    },
+    "certificate": {
+      "type": "object",
+      "required": ["subject", "issuer", "serial", "not_before", "not_after", "days_remaining", "public_key_algorithm", "public_key_bits", "curve", "signature_algorithm", "san", "sha256", "is_pqc"],
+      "additionalProperties": false,
+      "properties": {
+        "subject": {"type": "string"},
+        "issuer": {"type": "string"},
+        "serial": {"type": "string"},
+        "not_before": {"$ref": "#/$defs/datetime"},
+        "not_after": {"$ref": "#/$defs/datetime"},
+        "days_remaining": {"type": "integer"},
+        "public_key_algorithm": {"type": "string"},
+        "public_key_bits": {"type": ["integer", "null"]},
+        "curve": {"type": ["string", "null"]},
+        "signature_algorithm": {"type": "string"},
+        "san": {"type": "array", "items": {"type": "string"}},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "is_pqc": {"type": "boolean"}
+      }
+    },
+    "chain_entry": {
+      "type": "object",
+      "required": ["subject", "issuer", "public_key_algorithm", "public_key_bits", "signature_algorithm", "not_after"],
+      "additionalProperties": false,
+      "properties": {
+        "subject": {"type": "string"},
+        "issuer": {"type": "string"},
+        "public_key_algorithm": {"type": "string"},
+        "public_key_bits": {"type": ["integer", "null"]},
+        "signature_algorithm": {"type": "string"},
+        "not_after": {"$ref": "#/$defs/datetime"}
+      }
+    },
+    "verification": {
+      "type": "object",
+      "required": ["trusted", "code", "message", "hostname_match"],
+      "additionalProperties": false,
+      "properties": {
+        "trusted": {"type": "boolean", "description": "Chain validated to a trusted root (X509 verify result 0)."},
+        "code": {"type": "integer"},
+        "message": {"type": "string"},
+        "hostname_match": {"type": "boolean"}
+      }
+    },
+    "hsts": {
+      "type": "object",
+      "required": ["present", "max_age", "include_subdomains", "preload"],
+      "additionalProperties": false,
+      "properties": {
+        "present": {"type": "boolean"},
+        "max_age": {"type": ["integer", "null"]},
+        "include_subdomains": {"type": "boolean"},
+        "preload": {"type": "boolean"}
+      }
+    },
+    "tls_observation": {
+      "type": "object",
+      "required": ["ok", "error", "error_code", "target", "offered_groups", "tls_version", "group", "group_kind", "cipher_suite", "peer_signature_algorithm", "handshake_ms", "bytes_sent", "bytes_received", "hello_retry", "certificate", "chain", "verification", "measured_at"],
+      "additionalProperties": false,
+      "properties": {
+        "ok": {"type": "boolean"},
+        "error": {"type": ["string", "null"]},
+        "error_code": {"type": ["string", "null"]},
+        "target": {
+          "type": "object",
+          "required": ["host", "ip", "port", "sni"],
+          "additionalProperties": false,
+          "properties": {
+            "host": {"type": "string"},
+            "ip": {"type": "string"},
+            "port": {"type": "integer"},
+            "sni": {"type": "string", "description": "Empty when no SNI was sent (IP-literal targets)."}
+          }
+        },
+        "offered_groups": {"type": "array", "items": {"type": "string"}},
+        "tls_version": {"type": ["string", "null"]},
+        "group": {"type": ["string", "null"]},
+        "group_kind": {"$ref": "#/$defs/group_kind"},
+        "cipher_suite": {"type": ["string", "null"]},
+        "peer_signature_algorithm": {"type": ["string", "null"]},
+        "handshake_ms": {"type": ["number", "null"], "description": "First ClientHello flush to handshake completion (time.perf_counter)."},
+        "bytes_sent": {"type": ["integer", "null"]},
+        "bytes_received": {"type": ["integer", "null"]},
+        "hello_retry": {"type": "boolean"},
+        "certificate": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/certificate"}]},
+        "chain": {"type": "array", "items": {"$ref": "#/$defs/chain_entry"}},
+        "verification": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/verification"}]},
+        "measured_at": {"$ref": "#/$defs/datetime"}
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": ["id", "title", "severity", "category", "description", "evidence", "business_impact", "remediation", "references", "confidence"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^LZ-[A-Z]+-[0-9]{3}$"},
+        "title": {"type": "string"},
+        "severity": {"$ref": "#/$defs/severity"},
+        "category": {"enum": ["key_establishment", "protocol", "authentication", "symmetric", "certificate", "http"]},
+        "description": {"type": "string"},
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label", "value"],
+            "additionalProperties": false,
+            "properties": {"label": {"type": "string"}, "value": {"type": "string"}}
+          }
+        },
+        "business_impact": {"type": "string"},
+        "remediation": {"type": "string"},
+        "references": {"type": "array", "items": {"$ref": "#/$defs/reference"}},
+        "confidence": {"$ref": "#/$defs/confidence"}
+      }
+    },
+    "recommendation": {
+      "type": "object",
+      "required": ["stage", "id", "finding_id", "title", "description", "technical_impact", "priority", "action", "dependencies", "compatibility", "complexity", "verification", "references"],
+      "additionalProperties": false,
+      "properties": {
+        "stage": {
+          "type": "object",
+          "required": ["id", "key", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "id": {"type": "integer", "minimum": 1, "maximum": 6},
+            "key": {"enum": ["discovery", "prioritisation", "preparation", "pilot", "production", "validation"]},
+            "name": {"type": "string"}
+          }
+        },
+        "id": {"type": "string", "pattern": "^LZ-REC-[0-9]{3}$"},
+        "finding_id": {"type": ["string", "null"]},
+        "title": {"type": "string"},
+        "description": {"type": "string"},
+        "technical_impact": {"type": "string"},
+        "priority": {"enum": ["critical", "high", "medium", "low"]},
+        "action": {"type": "string"},
+        "dependencies": {"type": "array", "items": {"type": "string"}},
+        "compatibility": {"type": "string"},
+        "complexity": {"enum": ["low", "medium", "high"]},
+        "verification": {"type": "string"},
+        "references": {"type": "array", "items": {"$ref": "#/$defs/reference"}}
+      }
+    }
+  }
+}

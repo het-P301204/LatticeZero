@@ -1,0 +1,24 @@
+# Build context is the repository root. Keep host artefacts (Windows node_modules, venvs,
+# local databases, lab keys) out of images.
+.git
+.github
+**/node_modules
+**/.next
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/*.tsbuildinfo
+**/test-results
+**/playwright-report
+var
+**/*.db
+**/*.db-*
+.env
+.env.*
+!.env.example
+**/*.lzero
+**/*.lzsig
+**/*.pem
+**/*.key
+docs/screenshots

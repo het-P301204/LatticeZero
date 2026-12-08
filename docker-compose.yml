@@ -1,0 +1,99 @@
+# LatticeZero — local stack: web (Next.js) → api (FastAPI) → tls-lab (openssl s_server).
+#
+#   docker compose up --build        then open http://127.0.0.1:3000
+#
+# Only the web UI is published, and only on the loopback interface. The API and the TLS lab are
+# reachable from inside the compose networks only. The TLS lab sits on an internal network with no
+# internet access; the API is the only service that can reach it. The public website scanner
+# refuses private addresses, so it cannot be pointed at the lab or at other containers.
+name: latticezero
+
+services:
+  tls-lab:
+    build:
+      context: .
+      dockerfile: services/tls-lab/Dockerfile
+    environment:
+      LZ_TLS_LAB_OUT: /lab-pki
+      LZ_TLS_LAB_CA_OUT: /lab-ca
+      LZ_TLS_LAB_BIND: 0.0.0.0
+      LZ_TLS_LAB_SNI: lab.latticezero.test
+    volumes:
+      - lab-pki:/lab-pki # keys: this container only
+      - lab-ca:/lab-ca # the CA bundle only; mounted read-only into the API
+    networks: [lab]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import os, socket, sys
+          if not os.path.exists("/lab-ca/ca.crt"):
+              sys.exit(1)
+          for port in (8441, 8442, 8443):
+              socket.create_connection(("127.0.0.1", port), timeout=2).close()
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      LZ_MODE: local
+      LZ_TLS_LAB_HOST: tls-lab
+      LZ_TLS_LAB_SNI: lab.latticezero.test
+      LZ_TLS_LAB_CA_FILE: /lab-ca/ca.crt
+      # The API port is not published; its only HTTP peers are containers on these networks (the
+      # web proxy). The web server drops client-sent X-Forwarded-For unless LZ_TRUST_FORWARDED_FOR=1
+      # is set on it behind a reverse proxy that writes the header.
+      LZ_TRUSTED_PROXY_CIDRS: '["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16"]'
+      # Host names accepted from browsers (DNS-rebinding guard). Add any other name you open the UI by.
+      LZ_ALLOWED_HOSTS: '["localhost","127.0.0.1","::1","api"]'
+      LZ_CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000"]'
+      # API calls a minute per client. All browsers share the web container's address here.
+      LZ_RATE_LIMIT_PER_MINUTE: ${LZ_RATE_LIMIT_PER_MINUTE:-120}
+    volumes:
+      - api-data:/data
+      - lab-ca:/lab-ca:ro
+    networks: [lab, app]
+    depends_on:
+      tls-lab:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        LZ_API_ORIGIN: http://api:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [app]
+    depends_on:
+      api:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+networks:
+  # No route to the internet: the TLS lab only ever talks to the API.
+  lab:
+    internal: true
+  # Web ⇄ API, and the API's outbound route for scanning public websites.
+  app: {}
+
+volumes:
+  api-data: {}
+  lab-pki: {}
+  lab-ca: {}

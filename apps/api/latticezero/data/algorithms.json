@@ -1,0 +1,699 @@
+[
+  {
+    "id": "ml-kem",
+    "name": "ML-KEM (Module-Lattice-Based Key-Encapsulation Mechanism)",
+    "family": "Lattice (module LWE)",
+    "category": "kem",
+    "standard": [
+      {
+        "label": "FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard",
+        "url": "https://csrc.nist.gov/pubs/fips/203/final"
+      },
+      {
+        "label": "NIST IR 8547 (initial public draft): Transition to Post-Quantum Cryptography Standards",
+        "url": "https://csrc.nist.gov/pubs/ir/8547/ipd"
+      }
+    ],
+    "summary": "ML-KEM is the NIST-standardised post-quantum key-encapsulation mechanism, derived from CRYSTALS-Kyber. Two parties use it to agree on a 32-byte shared secret over an untrusted channel.",
+    "purpose": "Key establishment. A KEM is not an encryption scheme: the 32-byte shared secret it produces is fed to a key-derivation function and then used with an AEAD such as AES-256-GCM to protect data.",
+    "parameter_sets": [
+      {
+        "name": "ML-KEM-512",
+        "security_category": 1,
+        "public_key": 800,
+        "private_key": 1632,
+        "ciphertext": 768,
+        "shared_secret": 32,
+        "notes": "Sizes in bytes (FIPS 203 Table 3). Private key is the expanded decapsulation key; FIPS 203 also allows storing only the 64-byte seed."
+      },
+      {
+        "name": "ML-KEM-768",
+        "security_category": 3,
+        "public_key": 1184,
+        "private_key": 2400,
+        "ciphertext": 1088,
+        "shared_secret": 32,
+        "notes": "Sizes in bytes (FIPS 203 Table 3). Private key is the expanded decapsulation key; FIPS 203 also allows storing only the 64-byte seed."
+      },
+      {
+        "name": "ML-KEM-1024",
+        "security_category": 5,
+        "public_key": 1568,
+        "private_key": 3168,
+        "ciphertext": 1568,
+        "shared_secret": 32,
+        "notes": "Sizes in bytes (FIPS 203 Table 3). Private key is the expanded decapsulation key; FIPS 203 also allows storing only the 64-byte seed."
+      }
+    ],
+    "security_assumptions": "Security is based on the believed hardness of the Module Learning With Errors (MLWE) problem. Chosen-ciphertext security (IND-CCA2) comes from a Fujisaki-Okamoto style transform with implicit rejection.",
+    "quantum_considerations": "No efficient quantum algorithm for MLWE is known, and ML-KEM is designed to resist attacks by a cryptographically relevant quantum computer. This is a statement about the current state of cryptanalysis, not a proof. The security categories (1, 3, 5) are defined by the standard relative to the cost of attacking AES-128, AES-192 and AES-256.",
+    "use_cases": [
+      "Hybrid TLS 1.3 key exchange such as X25519MLKEM768, where it runs alongside X25519",
+      "KEM-DEM encryption of messages and files (as in the LatticeZero .lzero format)",
+      "Key establishment inside protocols that currently use ECDH or RSA key transport"
+    ],
+    "implementation_notes": [
+      "Decapsulation never reports failure for a modified ciphertext: implicit rejection returns a different pseudo-random secret instead of an error.",
+      "Public keys and ciphertexts are 800 to 1568 bytes, far larger than X25519 (32 bytes), which increases handshake size.",
+      "A fresh encapsulation yields a fresh shared secret, so each key encapsulation should feed a single use."
+    ],
+    "migration_alternatives": [
+      "Hybrid X25519MLKEM768 key exchange in TLS 1.3 (classical and post-quantum secrets combined)",
+      "ML-KEM-1024 where a higher security category is required",
+      "HQC was selected by NIST in March 2025 as a backup KEM based on different (code-based) assumptions; its standard is still in development"
+    ],
+    "quantum_status": "quantum_resistant"
+  },
+  {
+    "id": "ml-dsa",
+    "name": "ML-DSA (Module-Lattice-Based Digital Signature Algorithm)",
+    "family": "Lattice (module LWE / SIS)",
+    "category": "signature",
+    "standard": [
+      {
+        "label": "FIPS 204: Module-Lattice-Based Digital Signature Standard",
+        "url": "https://csrc.nist.gov/pubs/fips/204/final"
+      },
+      {
+        "label": "NIST IR 8547 (initial public draft): Transition to Post-Quantum Cryptography Standards",
+        "url": "https://csrc.nist.gov/pubs/ir/8547/ipd"
+      }
+    ],
+    "summary": "ML-DSA is the NIST-standardised post-quantum digital signature scheme, derived from CRYSTALS-Dilithium. It is the general-purpose PQC signature recommended by NIST.",
+    "purpose": "Digital signatures: authenticity and integrity of messages, software, certificates and handshake transcripts.",
+    "parameter_sets": [
+      {
+        "name": "ML-DSA-44",
+        "security_category": 2,
+        "public_key": 1312,
+        "private_key": 2560,
+        "signature": 2420,
+        "notes": "Sizes in bytes (FIPS 204 Table 2). Private key is the expanded signing key; a 32-byte seed can be stored instead."
+      },
+      {
+        "name": "ML-DSA-65",
+        "security_category": 3,
+        "public_key": 1952,
+        "private_key": 4032,
+        "signature": 3309,
+        "notes": "Sizes in bytes (FIPS 204 Table 2). Private key is the expanded signing key; a 32-byte seed can be stored instead."
+      },
+      {
+        "name": "ML-DSA-87",
+        "security_category": 5,
+        "public_key": 2592,
+        "private_key": 4896,
+        "signature": 4627,
+        "notes": "Sizes in bytes (FIPS 204 Table 2). Private key is the expanded signing key; a 32-byte seed can be stored instead."
+      }
+    ],
+    "security_assumptions": "Security rests on the hardness of Module-LWE and Module-SIS problems, using the Fiat-Shamir with aborts construction.",
+    "quantum_considerations": "No efficient quantum attack on the underlying lattice problems is known. ML-DSA is designed to resist a cryptographically relevant quantum computer. Note that PQC signatures protect authentication; they are independent of the key-exchange protection that hybrid TLS groups provide.",
+    "use_cases": [
+      "Certificate and code signing in post-quantum PKI",
+      "Signing documents and software releases",
+      "Authentication of TLS handshakes once PQC certificates are deployed"
+    ],
+    "implementation_notes": [
+      "Signatures are 2420 to 4627 bytes and public keys 1312 to 2592 bytes, much larger than Ed25519 (64 and 32 bytes).",
+      "Signing is randomised by default (hedged); a deterministic variant is allowed by the standard.",
+      "FIPS 204 defines a context string and a pre-hash variant (HashML-DSA) in addition to the pure variant used here."
+    ],
+    "migration_alternatives": [
+      "Hybrid or composite certificates that carry both a classical and an ML-DSA signature",
+      "SLH-DSA where a hash-only security assumption is preferred and larger, slower signatures are acceptable",
+      "FN-DSA (Falcon-based) is being standardised for compact signatures"
+    ],
+    "quantum_status": "quantum_resistant"
+  },
+  {
+    "id": "slh-dsa",
+    "name": "SLH-DSA (Stateless Hash-Based Digital Signature Algorithm)",
+    "family": "Hash-based",
+    "category": "signature",
+    "standard": [
+      {
+        "label": "FIPS 205: Stateless Hash-Based Digital Signature Standard",
+        "url": "https://csrc.nist.gov/pubs/fips/205/final"
+      },
+      {
+        "label": "NIST IR 8547 (initial public draft): Transition to Post-Quantum Cryptography Standards",
+        "url": "https://csrc.nist.gov/pubs/ir/8547/ipd"
+      }
+    ],
+    "summary": "SLH-DSA, derived from SPHINCS+, is a post-quantum signature scheme whose security relies only on properties of a hash function. It has 12 parameter sets: SHA2 or SHAKE, three security levels, and a small (s) or fast (f) variant.",
+    "purpose": "Digital signatures with a conservative security assumption, for example long-lived roots of trust and firmware signing.",
+    "parameter_sets": [
+      {
+        "name": "SLH-DSA-SHA2-128s",
+        "security_category": 1,
+        "public_key": 32,
+        "private_key": 64,
+        "signature": 7856,
+        "notes": "Small variant: smaller signatures, slower signing. Sizes in bytes (FIPS 205 Table 2)."
+      },
+      {
+        "name": "SLH-DSA-SHA2-128f",
+        "security_category": 1,
+        "public_key": 32,
+        "private_key": 64,
+        "signature": 17088,
+        "notes": "Fast variant: faster signing, larger signatures. Sizes in bytes (FIPS 205 Table 2)."
+      },
+      {
+        "name": "SLH-DSA-SHA2-192s",
+        "security_category": 3,
+        "public_key": 48,
+        "private_key": 96,
+        "signature": 16224,
+        "notes": "Small variant: smaller signatures, slower signing. Sizes in bytes (FIPS 205 Table 2)."
+      },
+      {
+        "name": "SLH-DSA-SHA2-192f",
+        "security_category": 3,
+        "public_key": 48,
+        "private_key": 96,
+        "signature": 35664,
+        "notes": "Fast variant: faster signing, larger signatures. Sizes in bytes (FIPS 205 Table 2)."
+      },
+      {
+        "name": "SLH-DSA-SHA2-256s",
+        "security_category": 5,
+        "public_key": 64,
+        "private_key": 128,
+        "signature": 29792,
+        "notes": "Small variant: smaller signatures, slower signing. Sizes in bytes (FIPS 205 Table 2)."
+      },
+      {
+        "name": "SLH-DSA-SHA2-256f",
+        "security_category": 5,
+        "public_key": 64,
+        "private_key": 128,
+        "signature": 49856,
+        "notes": "Fast variant: faster signing, larger signatures. Sizes in bytes (FIPS 205 Table 2)."
+      },
+      {
+        "name": "SLH-DSA-SHAKE-128s",
+        "security_category": 1,
+        "public_key": 32,
+        "private_key": 64,
+        "signature": 7856,
+        "notes": "Small variant: smaller signatures, slower signing. Sizes in bytes (FIPS 205 Table 2)."
+      },
+      {
+        "name": "SLH-DSA-SHAKE-128f",
+        "security_category": 1,
+        "public_key": 32,
+        "private_key": 64,
+        "signature": 17088,
+        "notes": "Fast variant: faster signing, larger signatures. Sizes in bytes (FIPS 205 Table 2)."
+      },
+      {
+        "name": "SLH-DSA-SHAKE-192s",
+        "security_category": 3,
+        "public_key": 48,
+        "private_key": 96,
+        "signature": 16224,
+        "notes": "Small variant: smaller signatures, slower signing. Sizes in bytes (FIPS 205 Table 2)."
+      },
+      {
+        "name": "SLH-DSA-SHAKE-192f",
+        "security_category": 3,
+        "public_key": 48,
+        "private_key": 96,
+        "signature": 35664,
+        "notes": "Fast variant: faster signing, larger signatures. Sizes in bytes (FIPS 205 Table 2)."
+      },
+      {
+        "name": "SLH-DSA-SHAKE-256s",
+        "security_category": 5,
+        "public_key": 64,
+        "private_key": 128,
+        "signature": 29792,
+        "notes": "Small variant: smaller signatures, slower signing. Sizes in bytes (FIPS 205 Table 2)."
+      },
+      {
+        "name": "SLH-DSA-SHAKE-256f",
+        "security_category": 5,
+        "public_key": 64,
+        "private_key": 128,
+        "signature": 49856,
+        "notes": "Fast variant: faster signing, larger signatures. Sizes in bytes (FIPS 205 Table 2)."
+      }
+    ],
+    "security_assumptions": "Security depends on the security of the underlying hash function (SHA-256/SHA-512 or SHAKE256) in properties such as second-preimage resistance, not on any algebraic structure.",
+    "quantum_considerations": "Hash-based signatures are not affected by Shor's algorithm. Grover's algorithm gives at most a quadratic speed-up against hash inversion, which the parameter sets account for. The standard is considered a conservative hedge against future cryptanalysis of lattice problems.",
+    "use_cases": [
+      "Long-lived signing keys and roots of trust",
+      "Firmware and software signing where signature size is acceptable",
+      "A fallback signature scheme independent of lattice assumptions"
+    ],
+    "implementation_notes": [
+      "Signatures are 7,856 to 49,856 bytes, but public keys are only 32 to 64 bytes.",
+      "Signing the s variants is slow (hundreds of milliseconds to seconds on typical hardware); verification is fast.",
+      "The scheme is stateless, unlike LMS and XMSS (SP 800-208), so there is no one-time-key state to manage."
+    ],
+    "migration_alternatives": [
+      "ML-DSA for general-purpose use with much smaller signatures",
+      "Stateful hash-based signatures LMS or XMSS (NIST SP 800-208) for firmware signing with careful state management"
+    ],
+    "quantum_status": "quantum_resistant"
+  },
+  {
+    "id": "rsa",
+    "name": "RSA (PKCS#1 v2.2, RSA-PSS and RSA-OAEP)",
+    "family": "Integer factorisation",
+    "category": "signature",
+    "standard": [
+      {
+        "label": "RFC 8017: PKCS #1: RSA Cryptography Specifications Version 2.2",
+        "url": "https://www.rfc-editor.org/rfc/rfc8017"
+      },
+      {
+        "label": "FIPS 186-5: Digital Signature Standard (DSS)",
+        "url": "https://csrc.nist.gov/pubs/fips/186-5/final"
+      },
+      {
+        "label": "NIST SP 800-57 Part 1 Rev. 5: Recommendation for Key Management",
+        "url": "https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final"
+      },
+      {
+        "label": "NIST IR 8547 (initial public draft): Transition to Post-Quantum Cryptography Standards",
+        "url": "https://csrc.nist.gov/pubs/ir/8547/ipd"
+      }
+    ],
+    "summary": "RSA is a public-key system based on the difficulty of factoring large integers. It is used for signatures (RSA-PSS, PKCS#1 v1.5) and for key transport or encryption (RSA-OAEP).",
+    "purpose": "Digital signatures and public-key encryption or key transport, widely used in certificates.",
+    "parameter_sets": [
+      {
+        "name": "RSA-2048",
+        "public_key": 270,
+        "signature": 256,
+        "notes": "112-bit classical security strength (SP 800-57). Public key size is the DER RSAPublicKey with e = 65537; signature size equals the modulus size."
+      },
+      {
+        "name": "RSA-3072",
+        "public_key": 398,
+        "signature": 384,
+        "notes": "128-bit classical security strength (SP 800-57). DER RSAPublicKey with e = 65537. RSA-PSS-3072 is the variant benchmarked in LatticeZero."
+      },
+      {
+        "name": "RSA-4096",
+        "public_key": 526,
+        "signature": 512,
+        "notes": "Above 128-bit strength by the standard's tables but not a full step up; commonly used for long-lived roots. DER RSAPublicKey with e = 65537."
+      }
+    ],
+    "security_assumptions": "Security relies on the difficulty of factoring the modulus (the RSA problem) on classical computers.",
+    "quantum_considerations": "Shor's algorithm would factor RSA moduli efficiently on a cryptographically relevant quantum computer, breaking RSA at every key size. Larger keys do not fix this. No such computer is publicly known to exist today; the concern is harvest-now-decrypt-later for key transport and future forgery of signatures. NIST IR 8547 (draft) proposes deprecating 112-bit quantum-vulnerable algorithms after 2030 and disallowing quantum-vulnerable public-key algorithms after 2035.",
+    "use_cases": [
+      "Legacy TLS certificates and signatures",
+      "Code signing and document signing in existing PKIs",
+      "RSA key transport in older protocols"
+    ],
+    "implementation_notes": [
+      "Prefer RSA-PSS over PKCS#1 v1.5 signatures and RSA-OAEP over PKCS#1 v1.5 encryption.",
+      "Key generation is comparatively slow because it requires finding large primes.",
+      "Verification is fast; signing cost grows steeply with key size."
+    ],
+    "migration_alternatives": [
+      "ML-DSA for signatures (hybrid with RSA during transition)",
+      "ML-KEM (in hybrid mode) instead of RSA key transport",
+      "SLH-DSA for conservative long-lived signatures"
+    ],
+    "quantum_status": "quantum_vulnerable"
+  },
+  {
+    "id": "ecdsa",
+    "name": "ECDSA (Elliptic Curve Digital Signature Algorithm)",
+    "family": "Elliptic-curve discrete logarithm",
+    "category": "signature",
+    "standard": [
+      {
+        "label": "FIPS 186-5: Digital Signature Standard (DSS)",
+        "url": "https://csrc.nist.gov/pubs/fips/186-5/final"
+      },
+      {
+        "label": "NIST SP 800-57 Part 1 Rev. 5: Recommendation for Key Management",
+        "url": "https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final"
+      },
+      {
+        "label": "NIST IR 8547 (initial public draft): Transition to Post-Quantum Cryptography Standards",
+        "url": "https://csrc.nist.gov/pubs/ir/8547/ipd"
+      }
+    ],
+    "summary": "ECDSA signs messages using elliptic-curve arithmetic over NIST prime curves. It gives short keys and signatures and is the most common signature in current TLS certificates.",
+    "purpose": "Digital signatures for certificates, handshakes, software and tokens.",
+    "parameter_sets": [
+      {
+        "name": "ECDSA P-256",
+        "public_key": 65,
+        "signature": 64,
+        "notes": "Public key as a SEC1 uncompressed point (65 bytes; 33 compressed). Signature as raw r||s is 64 bytes; ASN.1 DER encoding is typically 70 to 72 bytes. About 128-bit classical strength."
+      },
+      {
+        "name": "ECDSA P-384",
+        "public_key": 97,
+        "signature": 96,
+        "notes": "SEC1 uncompressed point (97 bytes). Raw r||s signature is 96 bytes; DER is about 102 to 104 bytes. About 192-bit classical strength."
+      },
+      {
+        "name": "ECDSA P-521",
+        "public_key": 133,
+        "signature": 132,
+        "notes": "SEC1 uncompressed point (133 bytes). Raw r||s signature is 132 bytes. About 256-bit classical strength."
+      }
+    ],
+    "security_assumptions": "Security relies on the difficulty of the elliptic-curve discrete logarithm problem on classical computers. Each signature also needs a unique, unpredictable per-signature nonce (or a deterministic derivation).",
+    "quantum_considerations": "Shor's algorithm solves the elliptic-curve discrete logarithm problem efficiently on a cryptographically relevant quantum computer, so ECDSA at every curve size would be breakable. No such computer is publicly known to exist today. NIST IR 8547 (draft) proposes disallowing quantum-vulnerable signatures after 2035.",
+    "use_cases": [
+      "TLS server and client certificates",
+      "JWT and API signing",
+      "Code signing and firmware attestation"
+    ],
+    "implementation_notes": [
+      "A repeated or biased nonce leaks the private key; use well-reviewed libraries.",
+      "Verification is slower than signing for some curves.",
+      "LatticeZero benchmarks ECDSA-P256 with SHA-256."
+    ],
+    "migration_alternatives": [
+      "ML-DSA-44 or ML-DSA-65 (hybrid with ECDSA during transition)",
+      "SLH-DSA for conservative signatures",
+      "Composite signatures combining ECDSA and ML-DSA, where supported"
+    ],
+    "quantum_status": "quantum_vulnerable"
+  },
+  {
+    "id": "ed25519",
+    "name": "Ed25519 (EdDSA over Curve25519)",
+    "family": "Elliptic-curve discrete logarithm",
+    "category": "signature",
+    "standard": [
+      {
+        "label": "RFC 8032: Edwards-Curve Digital Signature Algorithm (EdDSA)",
+        "url": "https://www.rfc-editor.org/rfc/rfc8032"
+      },
+      {
+        "label": "FIPS 186-5: Digital Signature Standard (DSS)",
+        "url": "https://csrc.nist.gov/pubs/fips/186-5/final"
+      },
+      {
+        "label": "NIST IR 8547 (initial public draft): Transition to Post-Quantum Cryptography Standards",
+        "url": "https://csrc.nist.gov/pubs/ir/8547/ipd"
+      }
+    ],
+    "summary": "Ed25519 is a fast, deterministic elliptic-curve signature scheme on the twisted Edwards form of Curve25519, with 32-byte keys and 64-byte signatures.",
+    "purpose": "Digital signatures for SSH keys, software releases, tokens and modern protocols.",
+    "parameter_sets": [
+      {
+        "name": "Ed25519",
+        "public_key": 32,
+        "private_key": 32,
+        "signature": 64,
+        "notes": "About 128-bit classical security. The 32-byte private key is the seed from which the signing scalar is derived."
+      }
+    ],
+    "security_assumptions": "Security relies on the difficulty of the elliptic-curve discrete logarithm problem on Curve25519 and the security of SHA-512.",
+    "quantum_considerations": "Shor's algorithm would break the elliptic-curve discrete logarithm problem on a cryptographically relevant quantum computer, so Ed25519 is quantum-vulnerable. No such computer is publicly known to exist today.",
+    "use_cases": [
+      "SSH and Git signing keys",
+      "Software release signing",
+      "Protocol authentication where compact signatures matter"
+    ],
+    "implementation_notes": [
+      "Signing is deterministic, which removes nonce-reuse failures.",
+      "Verification behaviour for malformed inputs has historically varied between implementations; use a single library for both sides where possible."
+    ],
+    "migration_alternatives": [
+      "ML-DSA-44 or ML-DSA-65 (hybrid with Ed25519 during transition)",
+      "SLH-DSA for conservative long-lived keys"
+    ],
+    "quantum_status": "quantum_vulnerable"
+  },
+  {
+    "id": "x25519",
+    "name": "X25519 (Elliptic-curve Diffie-Hellman on Curve25519)",
+    "family": "Elliptic-curve discrete logarithm",
+    "category": "key_agreement",
+    "standard": [
+      {
+        "label": "RFC 7748: Elliptic Curves for Security",
+        "url": "https://www.rfc-editor.org/rfc/rfc7748"
+      },
+      {
+        "label": "draft-ietf-tls-ecdhe-mlkem: Post-quantum hybrid ECDHE-MLKEM key agreement for TLS 1.3",
+        "url": "https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/"
+      },
+      {
+        "label": "NIST IR 8547 (initial public draft): Transition to Post-Quantum Cryptography Standards",
+        "url": "https://csrc.nist.gov/pubs/ir/8547/ipd"
+      }
+    ],
+    "summary": "X25519 is the Diffie-Hellman function on Curve25519. Each side sends a 32-byte public value and both compute the same 32-byte shared secret.",
+    "purpose": "Key agreement. It is the classical half of the hybrid X25519MLKEM768 group used in TLS 1.3.",
+    "parameter_sets": [
+      {
+        "name": "X25519",
+        "public_key": 32,
+        "private_key": 32,
+        "shared_secret": 32,
+        "notes": "About 128-bit classical security."
+      }
+    ],
+    "security_assumptions": "Security relies on the difficulty of the elliptic-curve Diffie-Hellman problem on Curve25519 on classical computers.",
+    "quantum_considerations": "Shor's algorithm would solve the underlying discrete logarithm problem on a cryptographically relevant quantum computer, so recorded X25519 traffic could be decrypted later if such a machine is built (harvest now, decrypt later). Combining X25519 with ML-KEM in a hybrid group keeps the session secret as long as either component holds.",
+    "use_cases": [
+      "TLS 1.3, SSH, WireGuard and Signal key agreement",
+      "The classical component of hybrid post-quantum key exchange"
+    ],
+    "implementation_notes": [
+      "Reject an all-zero shared secret as required by RFC 7748.",
+      "Hybrid key exchange does not provide post-quantum authentication: certificates and signatures are separate."
+    ],
+    "migration_alternatives": [
+      "X25519MLKEM768 hybrid key exchange in TLS 1.3",
+      "ML-KEM-768 or ML-KEM-1024 for KEM-based key establishment"
+    ],
+    "quantum_status": "quantum_vulnerable"
+  },
+  {
+    "id": "aes",
+    "name": "AES (Advanced Encryption Standard) and AES-GCM",
+    "family": "Symmetric block cipher",
+    "category": "symmetric",
+    "standard": [
+      {
+        "label": "FIPS 197: Advanced Encryption Standard (AES)",
+        "url": "https://csrc.nist.gov/pubs/fips/197/final"
+      },
+      {
+        "label": "NIST SP 800-38D: Recommendation for GCM and GMAC",
+        "url": "https://csrc.nist.gov/pubs/sp/800/38/d/final"
+      },
+      {
+        "label": "NIST IR 8547 (initial public draft): Transition to Post-Quantum Cryptography Standards",
+        "url": "https://csrc.nist.gov/pubs/ir/8547/ipd"
+      }
+    ],
+    "summary": "AES is a 128-bit block cipher with 128, 192 or 256-bit keys. In Galois/Counter Mode (GCM) it provides authenticated encryption.",
+    "purpose": "Bulk encryption with integrity (AEAD) of data in transit and at rest.",
+    "parameter_sets": [
+      {
+        "name": "AES-128-GCM",
+        "security_category": 1,
+        "notes": "128-bit key, 96-bit nonce, 128-bit tag. NIST PQC category 1 is defined as key-search difficulty comparable to AES-128."
+      },
+      {
+        "name": "AES-192-GCM",
+        "security_category": 3,
+        "notes": "192-bit key. NIST PQC category 3 corresponds to AES-192 key search."
+      },
+      {
+        "name": "AES-256-GCM",
+        "security_category": 5,
+        "notes": "256-bit key, 96-bit nonce, 128-bit tag. NIST PQC category 5 corresponds to AES-256 key search."
+      }
+    ],
+    "security_assumptions": "AES is assumed to behave as a pseudo-random permutation. GCM additionally requires that a nonce is never reused with the same key; reuse breaks both confidentiality and authenticity.",
+    "quantum_considerations": "Grover's algorithm gives at most a quadratic speed-up for exhaustive key search, in theory halving the effective key length. In practice Grover requires very long serial computation, which reduces its real advantage considerably. AES-256 keeps a comfortable margin, and AES-128 is still considered adequate by NIST for its lowest PQC category. No practical quantum attack on AES has been observed.",
+    "use_cases": [
+      "TLS 1.3 record protection",
+      "Disk, file and database encryption",
+      "The data-encryption half of KEM-DEM schemes (ML-KEM plus AES-256-GCM)"
+    ],
+    "implementation_notes": [
+      "Use a fresh unique nonce for every encryption under a key; with random 96-bit nonces limit the number of messages per key.",
+      "Hardware AES instructions (AES-NI) make it fast on most modern CPUs."
+    ],
+    "migration_alternatives": [
+      "Prefer AES-256-GCM over AES-128-GCM where a larger quantum margin is wanted",
+      "ChaCha20-Poly1305 on hardware without AES acceleration"
+    ],
+    "quantum_status": "reduced_margin"
+  },
+  {
+    "id": "sha-2",
+    "name": "SHA-2 (Secure Hash Algorithm 2 family)",
+    "family": "Hash function",
+    "category": "hash",
+    "standard": [
+      {
+        "label": "FIPS 180-4: Secure Hash Standard (SHS)",
+        "url": "https://csrc.nist.gov/pubs/fips/180-4/final"
+      }
+    ],
+    "summary": "SHA-2 is a family of Merkle-Damgard hash functions including SHA-224, SHA-256, SHA-384 and SHA-512.",
+    "purpose": "Message digests for signatures, certificates, integrity checks and as the basis of HMAC and HKDF.",
+    "parameter_sets": [
+      {
+        "name": "SHA-256",
+        "notes": "256-bit digest; 128-bit classical collision resistance."
+      },
+      {
+        "name": "SHA-384",
+        "notes": "384-bit digest; 192-bit classical collision resistance."
+      },
+      {
+        "name": "SHA-512",
+        "notes": "512-bit digest; 256-bit classical collision resistance."
+      }
+    ],
+    "security_assumptions": "Collision, preimage and second-preimage resistance of the compression function. No practical attack on full SHA-2 is known.",
+    "quantum_considerations": "Grover's algorithm gives at most a quadratic speed-up for preimage search, so an n-bit digest keeps roughly n/2 bits of preimage resistance in an idealised quantum model. Quantum collision-finding algorithms need very large memory or computation and are not generally considered to beat classical attacks in practice. Hash functions are not broken by Shor's algorithm.",
+    "use_cases": [
+      "Certificate and signature digests",
+      "HMAC and HKDF",
+      "Fingerprints and integrity checks (LatticeZero fingerprints use SHA-256)"
+    ],
+    "implementation_notes": [
+      "Plain SHA-256 and SHA-512 are susceptible to length-extension; use HMAC for keyed authentication.",
+      "SHA-384 or SHA-512 are the usual choice where larger margins are wanted."
+    ],
+    "migration_alternatives": [
+      "SHA-384 or SHA-512 for a larger margin",
+      "SHA-3 as a structurally different alternative"
+    ],
+    "quantum_status": "reduced_margin"
+  },
+  {
+    "id": "sha-3",
+    "name": "SHA-3 and SHAKE (Keccak sponge family)",
+    "family": "Hash function / XOF",
+    "category": "hash",
+    "standard": [
+      {
+        "label": "FIPS 202: SHA-3 Standard: Permutation-Based Hash and Extendable-Output Functions",
+        "url": "https://csrc.nist.gov/pubs/fips/202/final"
+      }
+    ],
+    "summary": "SHA-3 is a family of hash functions built on the Keccak sponge construction, plus the extendable-output functions SHAKE128 and SHAKE256.",
+    "purpose": "Hashing and extendable output where a design different from SHA-2 is useful; SHAKE256 is used inside ML-KEM, ML-DSA and SLH-DSA-SHAKE.",
+    "parameter_sets": [
+      {
+        "name": "SHA3-256",
+        "notes": "256-bit digest; 128-bit classical collision resistance."
+      },
+      {
+        "name": "SHA3-512",
+        "notes": "512-bit digest."
+      },
+      {
+        "name": "SHAKE128",
+        "notes": "Extendable-output function; 128-bit security strength."
+      },
+      {
+        "name": "SHAKE256",
+        "notes": "Extendable-output function; 256-bit security strength."
+      }
+    ],
+    "security_assumptions": "Security of the Keccak permutation in the sponge construction (collision, preimage and second-preimage resistance up to the stated strength).",
+    "quantum_considerations": "As for SHA-2, Grover's algorithm gives at most a quadratic speed-up for preimage search, with large practical overheads, and Shor's algorithm does not apply. Output length should be chosen with that margin in mind.",
+    "use_cases": [
+      "Hash and XOF inside the ML-KEM and ML-DSA standards",
+      "Domain separation and key derivation with SHAKE",
+      "SLH-DSA-SHAKE parameter sets"
+    ],
+    "implementation_notes": [
+      "The sponge construction is not vulnerable to length extension.",
+      "SHAKE output can be any length; the security strength is capped by the capacity."
+    ],
+    "migration_alternatives": [
+      "SHA-2 where hardware acceleration or ecosystem support is preferred"
+    ],
+    "quantum_status": "reduced_margin"
+  },
+  {
+    "id": "chacha20-poly1305",
+    "name": "ChaCha20-Poly1305",
+    "family": "Symmetric stream cipher AEAD",
+    "category": "symmetric",
+    "standard": [
+      {
+        "label": "RFC 8439: ChaCha20 and Poly1305 for IETF Protocols",
+        "url": "https://www.rfc-editor.org/rfc/rfc8439"
+      }
+    ],
+    "summary": "ChaCha20-Poly1305 combines the ChaCha20 stream cipher with the Poly1305 one-time authenticator to give authenticated encryption with a 256-bit key.",
+    "purpose": "Authenticated encryption, especially on devices without AES hardware acceleration.",
+    "parameter_sets": [
+      {
+        "name": "ChaCha20-Poly1305",
+        "notes": "256-bit key, 96-bit nonce, 128-bit tag."
+      }
+    ],
+    "security_assumptions": "ChaCha20 is assumed to behave as a pseudo-random function; Poly1305 is information-theoretically secure for one-time keys. A nonce must never repeat under the same key.",
+    "quantum_considerations": "Grover's algorithm gives at most a quadratic speed-up for key search, which leaves about 128 bits of effective strength in an idealised model for a 256-bit key, with large practical overheads. No practical quantum attack has been observed.",
+    "use_cases": [
+      "TLS 1.3 cipher suite TLS_CHACHA20_POLY1305_SHA256",
+      "Mobile and embedded encryption",
+      "SSH and WireGuard"
+    ],
+    "implementation_notes": [
+      "Constant-time in software without special instructions.",
+      "Never reuse a nonce with the same key."
+    ],
+    "migration_alternatives": [
+      "AES-256-GCM where AES hardware is available"
+    ],
+    "quantum_status": "reduced_margin"
+  },
+  {
+    "id": "hkdf",
+    "name": "HKDF (HMAC-based Key Derivation Function)",
+    "family": "Key derivation",
+    "category": "kdf",
+    "standard": [
+      {
+        "label": "RFC 5869: HMAC-based Extract-and-Expand Key Derivation Function (HKDF)",
+        "url": "https://www.rfc-editor.org/rfc/rfc5869"
+      },
+      {
+        "label": "NIST SP 800-56C Rev. 2: Recommendation for Key-Derivation Methods in Key-Establishment Schemes",
+        "url": "https://csrc.nist.gov/pubs/sp/800/56/c/r2/final"
+      }
+    ],
+    "summary": "HKDF extracts a uniformly random key from input keying material and expands it into one or more output keys, using HMAC with a chosen hash.",
+    "purpose": "Turning a shared secret (for example from ML-KEM) into independent symmetric keys, with domain separation through the info parameter.",
+    "parameter_sets": [
+      {
+        "name": "HKDF-SHA-384",
+        "notes": "HMAC-SHA-384; output up to 255 x 48 bytes. Used by the LatticeZero .lzero format with a random 32-byte salt."
+      }
+    ],
+    "security_assumptions": "HMAC behaves as a pseudo-random function when keyed with the salt or extracted key.",
+    "quantum_considerations": "HKDF with SHA-384 is not affected by Shor's algorithm. Grover's quadratic speed-up applies to key and preimage search, which leaves a large margin for 256-bit or longer derived keys.",
+    "use_cases": [
+      "KEM-DEM construction: derive an AEAD key from an ML-KEM shared secret",
+      "TLS 1.3 key schedule",
+      "Protocol key separation"
+    ],
+    "implementation_notes": [
+      "Always bind the context (protocol name, algorithms, transcript) in the info parameter.",
+      "HKDF is not a password hash; use a dedicated password-hashing function for passwords."
+    ],
+    "migration_alternatives": [
+      "None required; HKDF remains appropriate with post-quantum key establishment"
+    ],
+    "quantum_status": "reduced_margin"
+  }
+]

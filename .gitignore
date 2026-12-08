@@ -1,0 +1,48 @@
+# Runtime data (databases, lab certificates and keys) — never commit
+var/
+*.db
+*.db-wal
+*.db-shm
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+!apps/api/tests/**/vectors/**
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/blob-report/
+*.tsbuildinfo
+next-env.d.ts
+
+# Encrypted / signature artefacts produced while testing
+*.lzero
+*.lzsig
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+
+# Local AI-assistant instructions (contain machine-specific paths)
+CLAUDE.md
+.claude/
