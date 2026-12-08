@@ -37,7 +37,10 @@ import threading
 import time
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+# services/tls-lab/lab.py -> repository root. Only the default --out uses it. In the container the
+# script is /app/lab.py and LZ_TLS_LAB_OUT is always set; .parent (unlike .parents[2]) cannot fail
+# on such a short path.
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_PORTS = {"classical": 8441, "hybrid": 8442, "pq-auth": 8443}
 ENDPOINTS = {
     "classical": {"groups": "X25519", "cert": "ecdsa"},
